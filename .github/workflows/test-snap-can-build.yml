@@ -48,6 +48,7 @@ jobs:
           isClassic: 'false'
 
       - name: Upload snap artifact
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: snap
@@ -105,6 +106,12 @@ jobs:
           lxc file push snap/snapcraft.yaml "$VM_NAME/home/ubuntu/recipe.yaml"
           ghvmctl exec -- sudo apt-get install -y python3-yaml xdotool
           ghvmctl exec -- python3 /home/ubuntu/installed-identity.py --recipe /home/ubuntu/recipe.yaml | tee test-results/installed-identity.json
+          ghvmctl exec -- snap run --shell mindustry -c '
+            store="$SNAP/usr/lib/jvm/java-25-openjdk-amd64/lib/security/cacerts"
+            test -s "$store" && test ! -L "$store" || exit 1
+            "$SNAP/usr/lib/jvm/java-25-openjdk-amd64/bin/keytool" -list -keystore "$store" -storepass changeit
+          ' > test-results/java-trust-store.txt
+          grep -q trustedCertEntry test-results/java-trust-store.txt
           ghvmctl exec -- sudo snap disconnect mindustry:network
           ghvmctl exec -- sudo snap disconnect mindustry:network-bind
           ghvmctl exec -- snap connections mindustry | tee test-results/connections.txt

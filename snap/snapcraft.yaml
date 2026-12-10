@@ -62,6 +62,18 @@ parts:
     source: https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar
     source-type: file
     source-checksum: sha256/6dd6da921d5021a84823456e05b477ee8de8511990d40de850b37dd0905152f2
+    build-packages:
+      - openjdk-25-jre-headless
+      - ca-certificates-java
+    override-build: |
+      craftctl default
+      # Debian's JRE link targets a host-generated file, absent from staged debs.
+      # Keep the builder's current Ubuntu CA trust store inside the snap.
+      test -s /etc/ssl/certs/java/cacerts
+      target="$CRAFT_PART_INSTALL/usr/lib/jvm/java-25-openjdk-$CRAFT_ARCH_BUILD_FOR/lib/security/cacerts"
+      test -L "$target"
+      rm "$target"
+      install -m 0644 /etc/ssl/certs/java/cacerts "$target"
     stage-packages:
       - openjdk-25-jre-headless
       - ca-certificates
