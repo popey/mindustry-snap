@@ -116,9 +116,9 @@ jobs:
       - name: Require rendered startup and reopening
         run: |
           for attempt in 1 2; do
-            ghvmctl snap-run mindustry.mindustry
+            ghvmctl snap-run mindustry
             sleep 30
-            ghvmctl snap-is-running mindustry.mindustry
+            ghvmctl snap-is-running mindustry
             ghvmctl exec -- xdotool getwindowfocus getwindowname | tee "test-results/title-$attempt.txt"
             grep -qi Mindustry "test-results/title-$attempt.txt"
             ghvmctl screenshot-window
@@ -126,13 +126,17 @@ jobs:
             python3 scripts/check-render.py "test-results/window-$attempt.png"
             ghvmctl screenshot-full
             cp -L "$HOME/ghvmctl-screenshots/screenshot-screen.png" "test-results/desktop-$attempt.png"
-            ghvmctl exec -- cat /home/ubuntu/mindustry.mindustry.log > "test-results/launch-$attempt.log"
-            ghvmctl snap-terminate mindustry.mindustry
+            ghvmctl exec -- cat /home/ubuntu/mindustry.log > "test-results/launch-$attempt.log"
+            ghvmctl snap-terminate mindustry
           done
 
       - name: Output app logs
         if: always()
-        run: ghvmctl exec -- cat /home/ubuntu/mindustry.mindustry.log 2>/dev/null || true
+        run: |
+          mkdir -p test-results
+          ghvmctl exec -- cat /home/ubuntu/mindustry.log > test-results/final-app.log 2>&1 || true
+          cat test-results/final-app.log
+          ghvmctl screenshot-full || true
 
       - name: Retain desktop and installed identity evidence
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
