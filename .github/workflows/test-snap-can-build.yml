@@ -1,4 +1,4 @@
-name: Build and smoke test snap
+name: Build and validate pinned snap
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
@@ -10,18 +10,32 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+defaults:
+  run:
+    shell: bash
+permissions:
+  contents: read
+concurrency:
+  group: snap-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     name: Build snap
-    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Build snap
-        uses: canonical/action-build@v1.3.0
+        uses: canonical/action-build@3bdaa03e1ba6bf59a65f84a751d943d549a54e79 # v1
         id: build
+        with:
+          snapcraft-args: --use-lxd
 
       - name: Show log on build failure
         if: failure()
@@ -34,23 +48,25 @@ jobs:
           isClassic: 'false'
 
       - name: Upload snap artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: snap
           path: ${{ steps.build.outputs.snap }}
           retention-days: 7
 
   smoke-test:
-    name: Smoke test (launch + screenshot)
-    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    name: Installed JAR identity and desktop reopen
+    runs-on: ubuntu-24.04
     needs: build
     permissions:
       contents: read
-      pull-requests: write
 
     steps:
       - name: Checkout code
-        uses: actions/checkout@v6
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
 
       - name: Download snap artifact
         uses: actions/download-artifact@v8
@@ -81,41 +97,48 @@ jobs:
           lxc file push "$SNAP_FILE" "local:$VM_NAME/home/ubuntu/$SNAP_FILE"
           ghvmctl exec -- sudo snap install --dangerous "/home/ubuntu/$SNAP_FILE"
 
-      - name: Launch app and wait for it to render
+      - name: Verify installed release identity
         run: |
-          ghvmctl snap-run mindustry.mindustry
-          sleep 30
+          mkdir -p test-results
+          VM_NAME=$(ghvmctl exec -- hostname | tr -d '[:space:]')
+          lxc file push scripts/installed-identity.py "$VM_NAME/home/ubuntu/installed-identity.py"
+          lxc file push snap/snapcraft.yaml "$VM_NAME/home/ubuntu/recipe.yaml"
+          ghvmctl exec -- sudo apt-get install -y python3-yaml xdotool
+          ghvmctl exec -- python3 /home/ubuntu/installed-identity.py --recipe /home/ubuntu/recipe.yaml | tee test-results/installed-identity.json
+          ghvmctl exec -- sudo snap disconnect mindustry:network
+          ghvmctl exec -- sudo snap disconnect mindustry:network-bind
+          ghvmctl exec -- snap connections mindustry | tee test-results/connections.txt
+          sudo apt-get update
+          sudo apt-get install -y python3-pil
 
-      - name: Take screenshots
+      - name: Require rendered startup and reopening
         run: |
-          ghvmctl screenshot-full
-          ghvmctl screenshot-window
-          ls -lh "$HOME/ghvmctl-screenshots/"
+          for attempt in 1 2; do
+            ghvmctl snap-run mindustry.mindustry
+            sleep 30
+            ghvmctl snap-is-running mindustry.mindustry
+            ghvmctl exec -- xdotool getwindowfocus getwindowname | tee "test-results/title-$attempt.txt"
+            grep -qi Mindustry "test-results/title-$attempt.txt"
+            ghvmctl screenshot-window
+            cp -L "$HOME/ghvmctl-screenshots/screenshot-window.png" "test-results/window-$attempt.png"
+            python3 scripts/check-render.py "test-results/window-$attempt.png"
+            ghvmctl screenshot-full
+            cp -L "$HOME/ghvmctl-screenshots/screenshot-screen.png" "test-results/desktop-$attempt.png"
+            ghvmctl exec -- cat /home/ubuntu/mindustry.mindustry.log > "test-results/launch-$attempt.log"
+            ghvmctl snap-terminate mindustry.mindustry
+          done
 
       - name: Output app logs
         if: always()
         run: ghvmctl exec -- cat /home/ubuntu/mindustry.mindustry.log 2>/dev/null || true
 
-      - name: Upload screenshots
-        uses: actions/upload-artifact@v7
+      - name: Retain desktop and installed identity evidence
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         if: always()
         with:
           name: smoke-test-screenshots
-          path: ~/ghvmctl-screenshots/
+          path: |
+            test-results/
+            ~/ghvmctl-screenshots/
           if-no-files-found: warn
           retention-days: 14
-
-      - name: Comment on PR with screenshot link
-        if: github.event_name == 'pull_request'
-        continue-on-error: true
-        uses: actions/github-script@v9
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-          script: |
-            const runUrl = `https://github.com/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
-            await github.rest.issues.createComment({
-              issue_number: context.issue.number,
-              owner: context.repo.owner,
-              repo: context.repo.repo,
-              body: `### Smoke test\n\nSnap launched in a VM. Screenshots available as the \`smoke-test-screenshots\` artifact on the [run](${runUrl}).`
-            });

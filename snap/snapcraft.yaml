@@ -1,6 +1,6 @@
 name: mindustry
 base: core24
-adopt-info: mindustry
+version: 'v160.8'
 summary: A sandbox tower defense game
 description: |
   Mindustry is a hybrid tower-defense sandbox factory game. Create elaborate
@@ -45,14 +45,11 @@ layout:
     symlink: $SNAP/usr/share/alsa
 
 parts:
-  # build-trigger:
-  #   source: https://github.com/Anuken/Mindustry.git
-  #   plugin: nil
   alsa-mixin:
     plugin: dump
     source: https://github.com/diddlesnaps/snapcraft-alsa.git
     source-subdir: snapcraft-assets
-    #source-commit: e61d460eda2f44ad7fa6865e6827e9e7b606f5c9
+    source-commit: d3038f97ef05ed854a83882cc3054736431b95e6
     build-packages:
       - libasound2-dev
     stage-packages:
@@ -61,24 +58,10 @@ parts:
       - yad
   mindustry:
     after: [desktop-gtk2, alsa-mixin]
-    plugin: nil
-    source: https://github.com/Anuken/Mindustry.git
-    override-build: |
-      # Get the latest releases json
-      echo "Get GitHub releases..."
-      wget --quiet https://api.github.com/repos/Anuken/Mindustry/releases -O releases.json
-      # Get the version from the tag_name and the download URL.
-      VERSION=$(jq -r '[.[] | select(.prerelease == false)] | .[0].tag_name' releases.json)
-      JAR_URL=$(jq -r '[.[] | select(.prerelease == false)] | .[0].assets[] | select(.name == "Mindustry.jar") | .browser_download_url' releases.json)
-      echo "Downloading ${JAR_URL}..."
-      wget --quiet "${JAR_URL}" -O "${SNAPCRAFT_PART_INSTALL}/Mindustry.jar"
-      rm -f releases.json 2>/dev/null
-      craftctl set version="$VERSION"
-    build-packages:
-      - wget
-      - jq
-      - sed
-      - openjdk-25-jdk-headless
+    plugin: dump
+    source: https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar
+    source-type: file
+    source-checksum: sha256/6dd6da921d5021a84823456e05b477ee8de8511990d40de850b37dd0905152f2
     stage-packages:
       - openjdk-25-jre-headless
       - ca-certificates
@@ -107,6 +90,7 @@ parts:
       - FLAVOR=gtk2
     plugin: make
     source: https://github.com/ubuntu/snapcraft-desktop-helpers.git
+    source-commit: 76be98fecb40165bc162a8a1be084c9b9da16cd8
     source-subdir: gtk
     override-prime: |
       craftctl default
