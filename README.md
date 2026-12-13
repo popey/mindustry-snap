@@ -20,3 +20,17 @@ Install on any [supported Linux](https://snapcraft.io/docs/installing-snapd) dis
 snap install mindustry
 ```
 
+
+## Source identity and updates
+
+The recipe pins the official `v160.8/Mindustry.jar` release asset and its SHA-256.
+It does not query “latest” while building or clone an unrelated moving game tree.
+The ALSA and desktop helpers are also pinned. Updates must change the recipe's
+version, release URL and checksum together after checking the upstream asset.
+The installed identity check compares the actual JAR bytes and embedded official
+release metadata with that recipe.
+
+CI builds with LXD, reviews the snap, then checks the installed JAR and two
+rendered desktop launches in a disposable VM with network plugs disconnected.
+Retained screenshots and logs cover startup/reopen, not gameplay or audio.
+Stable promotion remains manual.
