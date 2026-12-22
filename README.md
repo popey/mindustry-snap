@@ -23,7 +23,8 @@ snap install mindustry
 
 ## Source identity and updates
 
-The recipe pins the official `v160.8/Mindustry.jar` release asset and its SHA-256.
+The [recipe](snap/snapcraft.yaml) records the selected release version and pins
+its official `Mindustry.jar` asset by a versioned URL and SHA-256 checksum.
 It does not query “latest” while building or clone an unrelated moving game tree.
 The ALSA and desktop helpers are also pinned. Updates must change the recipe's
 version, release URL and checksum together after checking the upstream asset.

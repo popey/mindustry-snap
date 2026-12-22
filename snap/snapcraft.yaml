@@ -1,6 +1,6 @@
 name: mindustry
 base: core24
-version: 'v160.8'
+version: 'v160.9'
 summary: A sandbox tower defense game
 description: |
   Mindustry is a hybrid tower-defense sandbox factory game. Create elaborate
@@ -59,9 +59,9 @@ parts:
   mindustry:
     after: [desktop-gtk2, alsa-mixin]
     plugin: dump
-    source: https://github.com/Anuken/Mindustry/releases/download/v160.8/Mindustry.jar
+    source: https://github.com/Anuken/Mindustry/releases/download/v160.9/Mindustry.jar
     source-type: file
-    source-checksum: sha256/6dd6da921d5021a84823456e05b477ee8de8511990d40de850b37dd0905152f2
+    source-checksum: sha256/6ba1e7d9464d212eba7b1aa1808a1812b9924c0be766faa4a54a2f1511fb31a1
     build-packages:
       - openjdk-25-jre-headless
       - ca-certificates-java
